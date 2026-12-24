@@ -7,6 +7,11 @@ const AudioMgr := preload("res://scripts/AudioManager.gd")
 var tex_chars := {}
 var tex_props := {}
 var tex_items := {}
+var tex_giantess := {}
+var tex_wood_bg: Texture2D
+var tex_paper_bg: Texture2D
+var tex_terrain_atlas: Texture2D
+var giantess_avatar_rect: TextureRect
 var audio_mgr: AudioMgr
 
 # ==================== 游戏状态 ====================
@@ -92,10 +97,23 @@ func _load_textures() -> void:
 	tex_items["hammer"] = _safe_load("res://assets/sprites/items/weapon_hammer.png")
 	tex_items["shield"] = _safe_load("res://assets/sprites/items/shield_curved.png")
 	tex_items["bow"] = _safe_load("res://assets/sprites/items/weapon_bow.png")
-	# 预加载手绘绘本 UI 边框
+	# 预加载手绘绘本 UI 边框、木桌羊皮纸背景、地砖与二次元女巨人立绘
 	tex_props["ui_panel"] = _safe_load("res://assets/ui/panel-001.png")
 	tex_props["crate"] = _safe_load("res://assets/sprites/props/crate.png")
 	tex_items["dagger"] = _safe_load("res://assets/sprites/items/weapon_dagger.png")
+	tex_wood_bg = _safe_load("res://assets/ui/wood_background.png")
+	tex_paper_bg = _safe_load("res://assets/ui/paper_background.png")
+	tex_terrain_atlas = _safe_load("res://assets/sprites/tiles/terrain_atlas.png")
+	tex_giantess["laughing"] = _safe_load("res://assets/ui/giantess/eileen_laughing.png")
+	tex_giantess["proud"] = _safe_load("res://assets/ui/giantess/eileen_proud.png")
+	tex_giantess["excited"] = _safe_load("res://assets/ui/giantess/eileen_excited.png")
+	tex_giantess["annoyed"] = _safe_load("res://assets/ui/giantess/eileen_annoyed.png")
+	tex_giantess["surprised"] = _safe_load("res://assets/ui/giantess/eileen_surprised.png")
+
+	# LPC 动画角色精灵表（取正面/行走帧切割绘制，告别纯色圆球）
+	tex_chars["lpc_tank"] = _safe_load("res://assets/sprites/lpc/lpc_greg/walk.png")
+	tex_chars["lpc_archer"] = _safe_load("res://assets/sprites/lpc/lpc_sara/walk.png")
+	tex_chars["lpc_healer"] = _safe_load("res://assets/sprites/lpc/lpc_shelby/walk.png")
 
 func _safe_load(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -172,13 +190,25 @@ func _build_ui() -> void:
 	btn_boss.pressed.connect(func(): start_game("boss_test"))
 	pv.add_child(btn_boss)
 
-	# 女巨人「绯露」二次元对话框（高对比粉金气泡）
+	# 女巨人「绯露」二次元立绘 + 对话框（右侧常驻半身立绘，酒诡微醺风）
+	giantess_avatar_rect = TextureRect.new()
+	giantess_avatar_rect.texture = tex_giantess.get("laughing")
+	giantess_avatar_rect.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	giantess_avatar_rect.offset_left = -250
+	giantess_avatar_rect.offset_right = -16
+	giantess_avatar_rect.offset_top = 108
+	giantess_avatar_rect.offset_bottom = 358
+	giantess_avatar_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	giantess_avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	giantess_avatar_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(giantess_avatar_rect)
+
 	giantess_panel = _make_panel(GD.COL_ETHER, Color(0.18, 0.08, 0.16, 0.94))
 	giantess_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	giantess_panel.offset_left = 220
-	giantess_panel.offset_right = -220
+	giantess_panel.offset_left = 180
+	giantess_panel.offset_right = -258
 	giantess_panel.offset_top = 114
-	giantess_panel.offset_bottom = 166
+	giantess_panel.offset_bottom = 172
 	giantess_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(giantess_panel)
 
@@ -1029,6 +1059,11 @@ func _say_giantess(txt: String, dur: float) -> void:
 	giantess_bubble_text = txt
 	giantess_bubble_timer = dur
 	giantess_label.text = "🍷 酒神「绯露」： " + txt
+	if giantess_avatar_rect:
+		var keys := ["laughing", "proud", "excited", "annoyed", "surprised"]
+		var pick: String = keys[randi() % keys.size()]
+		if tex_giantess.get(pick):
+			giantess_avatar_rect.texture = tex_giantess[pick]
 
 func _alive_heroes() -> Array:
 	var out := []
@@ -1136,6 +1171,12 @@ func _end_game(win: bool, msg: String) -> void:
 
 # ==================== 2.5D 手绘 + 矢量 HUD 渲染 ====================
 func _draw() -> void:
+	# 1. 绘制酒馆木桌桌面大背景（替代纯黑底色）
+	if tex_wood_bg:
+		var cam_p := cam.position if cam else Vector2.ZERO
+		var bg_rect := Rect2(cam_p.x - 1400, cam_p.y - 900, 2800, 1800)
+		draw_texture_rect(tex_wood_bg, bg_rect, true, Color(0.55, 0.45, 0.38, 1.0))
+
 	for k in tiles.keys():
 		_draw_tile(tiles[k], 1.0)
 
@@ -1194,20 +1235,27 @@ func _draw() -> void:
 		var st := "破防!" if e.broken_timer > 0.0 else ("重甲" if e.armored else "")
 		draw_string(ThemeDB.fallback_font, Vector2(e.x - 18, e.y - 46), st, HORIZONTAL_ALIGNMENT_CENTER, -1, 11, GD.COL_ACCENT)
 
-	# 小队成员（手绘角色 + 手持武器道具）
+	# 小队成员（优先使用 LPC 动画精灵切片 + 手绘武器道具）
 	for h in squad:
 		if h.state == "dead": continue
-		draw_circle(Vector2(h.x, h.y + 16), 17.0, Color(0, 0, 0, 0.35))
-		var t: Texture2D = tex_chars.get(h.role)
-		if t:
-			var sz := 46.0
-			draw_texture_rect(t, Rect2(h.x - sz * 0.5, h.y - sz * 0.5, sz, sz), false, Color(0.5, 0.5, 0.5) if h.state == "downed" else Color.WHITE)
+		draw_circle(Vector2(h.x, h.y + 18), 18.0, Color(0, 0, 0, 0.4))
+		var lpc_tex: Texture2D = tex_chars.get("lpc_" + h.role)
+		var mod := Color(0.5, 0.5, 0.5) if h.state == "downed" else Color.WHITE
+		if lpc_tex:
+			# LPC walk.png 标准为 9 列 x 4 行 (每格 64x64)，第 2 行(y=128)是朝下正面
+			var frame_idx := int(Time.get_ticks_msec() / 140) % 8 if ptr.dir.length() > 0.05 else 0
+			var src := Rect2(frame_idx * 64, 128, 64, 64)
+			draw_texture_rect_region(lpc_tex, Rect2(h.x - 28, h.y - 34, 56, 56), src, mod)
 		else:
-			draw_circle(Vector2(h.x, h.y), 14.0, h.color)
-		# 绘制手绘武器小图标，增强辨识度
+			var t: Texture2D = tex_chars.get(h.role)
+			if t:
+				draw_texture_rect(t, Rect2(h.x - 23, h.y - 23, 46, 46), false, mod)
+			else:
+				draw_circle(Vector2(h.x, h.y), 14.0, h.color)
+		# 绘制手绘武器小图标，增强职业辨识度
 		var wtex: Texture2D = tex_items.get("shield" if h.role == "tank" else ("bow" if h.role == "archer" else ("staff" if h.role == "healer" else "dagger")))
 		if wtex and h.state == "alive":
-			draw_texture_rect(wtex, Rect2(h.x + 8, h.y - 8, 22, 22), false)
+			draw_texture_rect(wtex, Rect2(h.x + 12, h.y - 10, 22, 22), false)
 		if h.state == "downed":
 			draw_arc(Vector2(h.x, h.y), 44.0, 0, TAU, 32, GD.COL_DANGER, 2.5)
 			if h.rescue_prog > 0.0:
@@ -1225,16 +1273,19 @@ func _draw_tile(t: Dictionary, alpha: float) -> void:
 	var y: float = t.gy * GD.TILE_SIZE
 	var cx: float = x + GD.TILE_SIZE * 0.5
 	var cy: float = y + GD.TILE_SIZE * 0.5
-	# 暖色调手绘木桌/羊皮纸棋盘地板
-	var bg := Color("#2B2623", alpha)
-	if t.tpl_id == "start": bg = Color("#342E28", alpha)
-	elif t.tpl_id == "abyss_hall": bg = Color("#222630", alpha)
-	elif t.tpl_id == "apothecary": bg = Color("#1F2F2A", alpha)
-	elif t.tpl_id == "seal_hall": bg = Color("#2D1E36", alpha)
-	draw_rect(Rect2(x, y, GD.TILE_SIZE, GD.TILE_SIZE), bg)
+	# 羊皮纸/绘本棋盘地板贴图 + 区域色调区分
+	var tint := Color(0.95, 0.90, 0.82, alpha)
+	if t.tpl_id == "start": tint = Color(1.0, 0.94, 0.84, alpha)
+	elif t.tpl_id == "abyss_hall": tint = Color(0.72, 0.78, 0.88, alpha)
+	elif t.tpl_id == "apothecary": tint = Color(0.76, 0.94, 0.84, alpha)
+	elif t.tpl_id == "seal_hall": tint = Color(0.86, 0.72, 0.95, alpha)
+	if tex_paper_bg:
+		draw_texture_rect(tex_paper_bg, Rect2(x, y, GD.TILE_SIZE, GD.TILE_SIZE), false, tint)
+	else:
+		draw_rect(Rect2(x, y, GD.TILE_SIZE, GD.TILE_SIZE), Color("#2B2623", alpha))
 
-	# 手绘木纹/地砖线框
-	var grid_col := Color(0.95, 0.88, 0.72, 0.07 * alpha)
+	# 棋盘格线框
+	var grid_col := Color(0.25, 0.18, 0.12, 0.22 * alpha)
 	for i in range(1, 4):
 		draw_line(Vector2(x + i * (GD.TILE_SIZE * 0.25), y), Vector2(x + i * (GD.TILE_SIZE * 0.25), y + GD.TILE_SIZE), grid_col, 1.5)
 		draw_line(Vector2(x, y + i * (GD.TILE_SIZE * 0.25)), Vector2(x + GD.TILE_SIZE, y + i * (GD.TILE_SIZE * 0.25)), grid_col, 1.5)
