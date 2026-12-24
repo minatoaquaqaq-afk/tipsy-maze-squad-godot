@@ -92,7 +92,10 @@ func _load_textures() -> void:
 	tex_items["hammer"] = _safe_load("res://assets/sprites/items/weapon_hammer.png")
 	tex_items["shield"] = _safe_load("res://assets/sprites/items/shield_curved.png")
 	tex_items["bow"] = _safe_load("res://assets/sprites/items/weapon_bow.png")
-	tex_items["staff"] = _safe_load("res://assets/sprites/items/weapon_staff.png")
+	# 预加载手绘绘本 UI 边框
+	tex_props["ui_panel"] = _safe_load("res://assets/ui/panel-001.png")
+	tex_props["crate"] = _safe_load("res://assets/sprites/props/crate.png")
+	tex_items["dagger"] = _safe_load("res://assets/sprites/items/weapon_dagger.png")
 
 func _safe_load(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -115,7 +118,7 @@ func _build_ui() -> void:
 	top_hbox.offset_left = 14
 	top_hbox.offset_top = 12
 	top_hbox.offset_right = -14
-	top_hbox.offset_bottom = 94
+	top_hbox.offset_bottom = 104
 	top_hbox.add_theme_constant_override("separation", 12)
 	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top_hbox)
@@ -125,60 +128,57 @@ func _build_ui() -> void:
 	squad_hbox.add_theme_constant_override("separation", 8)
 	top_hbox.add_child(squad_hbox)
 
-	# 目标与女巨人注视条
-	var goal_panel := _make_panel(GD.COL_ICE)
-	goal_panel.custom_minimum_size = Vector2(240, 0)
+	# 目标与女巨人注视条（绝区零撞色徽章风）
+	var goal_panel := _make_panel(GD.COL_ACCENT, Color(0.10, 0.12, 0.18, 0.95))
+	goal_panel.custom_minimum_size = Vector2(250, 0)
 	top_hbox.add_child(goal_panel)
 	var gv := VBoxContainer.new()
+	gv.add_theme_constant_override("separation", 4)
 	goal_panel.add_child(gv)
 	goal_label = Label.new()
-	goal_label.add_theme_font_size_override("font_size", 13)
+	goal_label.add_theme_font_size_override("font_size", 14)
 	goal_label.add_theme_color_override("font_color", GD.COL_ACCENT)
 	gv.add_child(goal_label)
 
 	var gaze_lbl := Label.new()
-	gaze_lbl.text = "酒神「绯露」兴致槽（满格加料）"
+	gaze_lbl.text = "🍷 酒神「绯露」兴致槽（满格加料）"
 	gaze_lbl.add_theme_font_size_override("font_size", 11)
 	gaze_lbl.add_theme_color_override("font_color", GD.COL_ETHER)
 	gv.add_child(gaze_lbl)
 
-	gaze_bar = ProgressBar.new()
+	gaze_bar = _make_bar(GD.COL_ETHER)
 	gaze_bar.max_value = 100
-	gaze_bar.custom_minimum_size = Vector2(210, 12)
-	gaze_bar.show_percentage = false
+	gaze_bar.custom_minimum_size = Vector2(220, 12)
 	gv.add_child(gaze_bar)
 
 	# 右上角快速测试预设按钮
-	var preset_panel := _make_panel(Color("#475569"))
+	var preset_panel := _make_panel(Color("#38BDF8"), Color(0.09, 0.11, 0.17, 0.92))
 	preset_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_hbox.add_child(preset_panel)
 	var pv := HBoxContainer.new()
 	pv.alignment = BoxContainer.ALIGNMENT_END
-	pv.add_theme_constant_override("separation", 6)
+	pv.add_theme_constant_override("separation", 8)
 	preset_panel.add_child(pv)
 
-	var btn_full := Button.new()
-	btn_full.text = "完整一局(从起点)"
+	var btn_full := _make_zui_button("完整一局(起点)", GD.COL_ICE)
 	btn_full.pressed.connect(func(): start_game("full_run"))
 	pv.add_child(btn_full)
 
-	var btn_eureka := Button.new()
-	btn_eureka.text = "地形杀测试(深渊+炸桶)"
+	var btn_eureka := _make_zui_button("地形杀(深渊+炸桶)", GD.COL_ACCENT)
 	btn_eureka.pressed.connect(func(): start_game("eureka_test"))
 	pv.add_child(btn_eureka)
 
-	var btn_boss := Button.new()
-	btn_boss.text = "守印Boss直面战"
+	var btn_boss := _make_zui_button("守印Boss直面战", GD.COL_ETHER)
 	btn_boss.pressed.connect(func(): start_game("boss_test"))
 	pv.add_child(btn_boss)
 
-	# 女巨人「绯露」二次元对话框（右上偏中）
-	giantess_panel = _make_panel(GD.COL_ETHER)
+	# 女巨人「绯露」二次元对话框（高对比粉金气泡）
+	giantess_panel = _make_panel(GD.COL_ETHER, Color(0.18, 0.08, 0.16, 0.94))
 	giantess_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	giantess_panel.offset_left = 260
-	giantess_panel.offset_right = -260
-	giantess_panel.offset_top = 102
-	giantess_panel.offset_bottom = 152
+	giantess_panel.offset_left = 220
+	giantess_panel.offset_right = -220
+	giantess_panel.offset_top = 114
+	giantess_panel.offset_bottom = 166
 	giantess_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(giantess_panel)
 
@@ -186,79 +186,113 @@ func _build_ui() -> void:
 	giantess_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	giantess_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	giantess_label.autowrap_mode = TextServer.AUTOWRAP_WORD
-	giantess_label.add_theme_font_size_override("font_size", 14)
-	giantess_label.add_theme_color_override("font_color", Color("#FCE7F3"))
+	giantess_label.add_theme_font_size_override("font_size", 15)
+	giantess_label.add_theme_color_override("font_color", Color("#FFF1F2"))
 	giantess_panel.add_child(giantess_label)
 
 	# 底部流畅选牌栏（不挡屏幕中央，悬停即原位虚影预览）
-	draft_bar = _make_panel(GD.COL_ACCENT)
+	draft_bar = _make_panel(GD.COL_ACCENT, Color(0.10, 0.11, 0.16, 0.96))
 	draft_bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	draft_bar.offset_left = 80
-	draft_bar.offset_right = -80
-	draft_bar.offset_top = -225
+	draft_bar.offset_left = 70
+	draft_bar.offset_right = -70
+	draft_bar.offset_top = -235
 	draft_bar.offset_bottom = -14
 	draft_bar.visible = false
 	root.add_child(draft_bar)
 
 	var dv := VBoxContainer.new()
-	dv.add_theme_constant_override("separation", 8)
+	dv.add_theme_constant_override("separation", 10)
 	draft_bar.add_child(dv)
 
 	var dhead := HBoxContainer.new()
 	dv.add_child(dhead)
 	draft_hint_label = Label.new()
 	draft_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	draft_hint_label.add_theme_font_size_override("font_size", 15)
+	draft_hint_label.add_theme_font_size_override("font_size", 16)
 	draft_hint_label.add_theme_color_override("font_color", GD.COL_ACCENT)
 	dhead.add_child(draft_hint_label)
 
-	var cancel_btn := Button.new()
-	cancel_btn.text = "收起 / 改走别处"
+	var cancel_btn := _make_zui_button("收起 / 改走别处", Color("#94A3B8"))
 	cancel_btn.pressed.connect(_cancel_draft)
 	dhead.add_child(cancel_btn)
 
 	draft_cards_hbox = HBoxContainer.new()
 	draft_cards_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	draft_cards_hbox.add_theme_constant_override("separation", 12)
+	draft_cards_hbox.add_theme_constant_override("separation", 14)
 	dv.add_child(draft_cards_hbox)
 
 	# 胜负结算面板
-	result_panel = _make_panel(GD.COL_ACCENT)
+	result_panel = _make_panel(GD.COL_ACCENT, Color(0.09, 0.11, 0.16, 0.97))
 	result_panel.set_anchors_preset(Control.PRESET_CENTER)
-	result_panel.offset_left = -210
-	result_panel.offset_right = 210
-	result_panel.offset_top = -110
-	result_panel.offset_bottom = 110
+	result_panel.offset_left = -220
+	result_panel.offset_right = 220
+	result_panel.offset_top = -115
+	result_panel.offset_bottom = 115
 	result_panel.visible = false
 	root.add_child(result_panel)
 
 	var rv := VBoxContainer.new()
 	rv.alignment = BoxContainer.ALIGNMENT_CENTER
-	rv.add_theme_constant_override("separation", 12)
+	rv.add_theme_constant_override("separation", 14)
 	result_panel.add_child(rv)
 	result_title = Label.new()
 	result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_title.add_theme_font_size_override("font_size", 22)
+	result_title.add_theme_font_size_override("font_size", 24)
 	rv.add_child(result_title)
 	result_desc = Label.new()
 	result_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_desc.autowrap_mode = TextServer.AUTOWRAP_WORD
 	rv.add_child(result_desc)
-	var retry_btn := Button.new()
-	retry_btn.text = "再来一局"
+	var retry_btn := _make_zui_button("再来一局", GD.COL_ACCENT)
 	retry_btn.pressed.connect(func(): start_game(current_preset))
 	rv.add_child(retry_btn)
 
-func _make_panel(border_col: Color) -> PanelContainer:
+func _make_panel(border_col: Color, bg_col: Color = GD.COL_PANEL_BG) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = GD.COL_PANEL_BG
+	sb.bg_color = bg_col
 	sb.border_color = border_col
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(8)
+	sb.set_border_width_all(3)
+	sb.corner_radius_top_left = 12
+	sb.corner_radius_bottom_right = 12
+	sb.corner_radius_top_right = 4
+	sb.corner_radius_bottom_left = 4
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 6
 	sb.set_content_margin_all(10)
 	p.add_theme_stylebox_override("panel", sb)
 	return p
+
+func _make_bar(fill_col: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("#1E293B")
+	bg.set_corner_radius_all(4)
+	var fg := StyleBoxFlat.new()
+	fg.bg_color = fill_col
+	fg.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", bg)
+	bar.add_theme_stylebox_override("fill", fg)
+	return bar
+
+func _make_zui_button(txt: String, accent_col: Color) -> Button:
+	var btn := Button.new()
+	btn.text = txt
+	var norm := StyleBoxFlat.new()
+	norm.bg_color = Color("#1E293B")
+	norm.border_color = accent_col
+	norm.set_border_width_all(2)
+	norm.corner_radius_top_left = 10
+	norm.corner_radius_bottom_right = 10
+	norm.set_content_margin_all(8)
+	var hov := norm.duplicate()
+	hov.bg_color = accent_col.darkened(0.65)
+	btn.add_theme_stylebox_override("normal", norm)
+	btn.add_theme_stylebox_override("hover", hov)
+	btn.add_theme_color_override("font_color", Color.WHITE)
+	btn.add_theme_font_size_override("font_size", 12)
+	return btn
 
 # ==================== 开局与预设 ====================
 func start_game(preset: String) -> void:
@@ -1063,17 +1097,30 @@ func _update_camera(delta: float) -> void:
 func _refresh_hud() -> void:
 	for c in squad_hbox.get_children(): c.queue_free()
 	for h in squad:
-		var p := _make_panel(h.color if h.state == "alive" else Color("#64748B"))
-		p.custom_minimum_size = Vector2(115, 0)
+		var p := _make_panel(h.color if h.state == "alive" else Color("#64748B"), Color(0.09, 0.11, 0.17, 0.94))
+		p.custom_minimum_size = Vector2(126, 0)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		p.add_child(hb)
+
+		# 角色手绘头像缩略图
+		var avatar := TextureRect.new()
+		avatar.texture = tex_chars.get(h.role)
+		avatar.custom_minimum_size = Vector2(28, 28)
+		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hb.add_child(avatar)
+
 		var v := VBoxContainer.new()
-		p.add_child(v)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.add_child(v)
 		var l := Label.new()
-		l.text = "%s  %s" % [h.name, "阵亡" if h.state == "dead" else ("倒地%.1fs" % h.down_timer if h.state == "downed" else "%d/%d" % [int(h.hp), int(h.max_hp)])]
-		l.add_theme_font_size_override("font_size", 12)
+		l.text = "%s %s" % [h.name, "阵亡" if h.state == "dead" else ("倒地%.1fs" % h.down_timer if h.state == "downed" else "%d/%d" % [int(h.hp), int(h.max_hp)])]
+		l.add_theme_font_size_override("font_size", 11)
 		v.add_child(l)
-		var bar := ProgressBar.new()
-		bar.max_value = h.max_hp; bar.value = h.hp; bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(95, 8)
+		var bar := _make_bar(h.color if h.state == "alive" else Color("#EF4444"))
+		bar.max_value = h.max_hp; bar.value = h.hp
+		bar.custom_minimum_size = Vector2(76, 8)
 		v.add_child(bar)
 		squad_hbox.add_child(p)
 
@@ -1147,16 +1194,20 @@ func _draw() -> void:
 		var st := "破防!" if e.broken_timer > 0.0 else ("重甲" if e.armored else "")
 		draw_string(ThemeDB.fallback_font, Vector2(e.x - 18, e.y - 46), st, HORIZONTAL_ALIGNMENT_CENTER, -1, 11, GD.COL_ACCENT)
 
-	# 小队成员
+	# 小队成员（手绘角色 + 手持武器道具）
 	for h in squad:
 		if h.state == "dead": continue
-		draw_circle(Vector2(h.x, h.y + 12), 14.0, Color(0, 0, 0, 0.35))
+		draw_circle(Vector2(h.x, h.y + 16), 17.0, Color(0, 0, 0, 0.35))
 		var t: Texture2D = tex_chars.get(h.role)
 		if t:
-			var sz := 36.0
+			var sz := 46.0
 			draw_texture_rect(t, Rect2(h.x - sz * 0.5, h.y - sz * 0.5, sz, sz), false, Color(0.5, 0.5, 0.5) if h.state == "downed" else Color.WHITE)
 		else:
 			draw_circle(Vector2(h.x, h.y), 14.0, h.color)
+		# 绘制手绘武器小图标，增强辨识度
+		var wtex: Texture2D = tex_items.get("shield" if h.role == "tank" else ("bow" if h.role == "archer" else ("staff" if h.role == "healer" else "dagger")))
+		if wtex and h.state == "alive":
+			draw_texture_rect(wtex, Rect2(h.x + 8, h.y - 8, 22, 22), false)
 		if h.state == "downed":
 			draw_arc(Vector2(h.x, h.y), 44.0, 0, TAU, 32, GD.COL_DANGER, 2.5)
 			if h.rescue_prog > 0.0:
@@ -1172,28 +1223,57 @@ func _draw() -> void:
 func _draw_tile(t: Dictionary, alpha: float) -> void:
 	var x: float = t.gx * GD.TILE_SIZE
 	var y: float = t.gy * GD.TILE_SIZE
-	var bg := Color("#1E2430", alpha)
-	if t.tpl_id == "abyss_hall": bg = Color("#1A202C", alpha)
-	elif t.tpl_id == "seal_hall": bg = Color("#261C33", alpha)
+	var cx: float = x + GD.TILE_SIZE * 0.5
+	var cy: float = y + GD.TILE_SIZE * 0.5
+	# 暖色调手绘木桌/羊皮纸棋盘地板
+	var bg := Color("#2B2623", alpha)
+	if t.tpl_id == "start": bg = Color("#342E28", alpha)
+	elif t.tpl_id == "abyss_hall": bg = Color("#222630", alpha)
+	elif t.tpl_id == "apothecary": bg = Color("#1F2F2A", alpha)
+	elif t.tpl_id == "seal_hall": bg = Color("#2D1E36", alpha)
 	draw_rect(Rect2(x, y, GD.TILE_SIZE, GD.TILE_SIZE), bg)
+
+	# 手绘木纹/地砖线框
+	var grid_col := Color(0.95, 0.88, 0.72, 0.07 * alpha)
+	for i in range(1, 4):
+		draw_line(Vector2(x + i * (GD.TILE_SIZE * 0.25), y), Vector2(x + i * (GD.TILE_SIZE * 0.25), y + GD.TILE_SIZE), grid_col, 1.5)
+		draw_line(Vector2(x, y + i * (GD.TILE_SIZE * 0.25)), Vector2(x + GD.TILE_SIZE, y + i * (GD.TILE_SIZE * 0.25)), grid_col, 1.5)
 
 	# 断崖深渊视觉
 	if t.mech == "abyss":
 		draw_rect(Rect2(x, y, GD.TILE_SIZE, 64), Color(0.03, 0.04, 0.06, 0.92 * alpha))
 		draw_rect(Rect2(x, y + GD.TILE_SIZE - 64, GD.TILE_SIZE, 64), Color(0.03, 0.04, 0.06, 0.92 * alpha))
 
-	# 2.5D 墙壁
+	# 特殊地标手绘道具贴图（篝火、宝箱、吊桥、逃生木门）
+	if t.mech == "camp" and tex_props.get("campfire"):
+		draw_texture_rect(tex_props["campfire"], Rect2(cx - 28, cy - 28, 56, 56), false, Color(1, 1, 1, alpha))
+	elif t.mech == "chest" and not t.mech_used and tex_props.get("chest"):
+		draw_texture_rect(tex_props["chest"], Rect2(cx - 24, cy - 24, 48, 48), false, Color(1, 1, 1, alpha))
+	elif t.mech == "drawbridge" and tex_props.get("bridge"):
+		draw_texture_rect(tex_props["bridge"], Rect2(cx - 64, cy - 44, 128, 88), false, Color(1, 1, 1, 0.85 * alpha))
+	elif t.mech == "exit_gate" and tex_props.get("door_open"):
+		draw_texture_rect(tex_props["door_open"], Rect2(cx - 32, cy - 32, 64, 64), false, Color(1, 1, 1, alpha))
+	elif t.mech == "heal_pool":
+		draw_circle(Vector2(cx, cy), 36.0, Color(0.13, 0.77, 0.36, 0.32 * alpha))
+		draw_arc(Vector2(cx, cy), 36.0, 0, TAU, 28, Color("#4ADE80", alpha), 3.0)
+
+	# 2.5D 手绘石墙（带顶面高光厚度）
 	var half := GD.TILE_SIZE * 0.5
 	var hd := GD.DOOR_WIDTH * 0.5
-	var wcol := Color("#475569", alpha)
+	var wcol := Color("#57534E", alpha)
+	var wtop := Color("#78716C", alpha)
 	for dir in GD.DIR_KEYS:
 		var open: bool = (dir in t.doors) and not (dir in t.blocked)
 		if dir == "N":
 			if open:
 				draw_rect(Rect2(x, y, half - hd, GD.WALL_THICK), wcol)
+				draw_rect(Rect2(x, y, half - hd, 7), wtop)
 				draw_rect(Rect2(x + half + hd, y, half - hd, GD.WALL_THICK), wcol)
+				draw_rect(Rect2(x + half + hd, y, half - hd, 7), wtop)
 				_draw_open_hint(t, "N", Rect2(x + half - hd, y, GD.DOOR_WIDTH, GD.WALL_THICK), alpha)
-			else: draw_rect(Rect2(x, y, GD.TILE_SIZE, GD.WALL_THICK), wcol)
+			else:
+				draw_rect(Rect2(x, y, GD.TILE_SIZE, GD.WALL_THICK), wcol)
+				draw_rect(Rect2(x, y, GD.TILE_SIZE, 7), wtop)
 		elif dir == "S":
 			if open:
 				draw_rect(Rect2(x, y + GD.TILE_SIZE - GD.WALL_THICK, half - hd, GD.WALL_THICK), wcol)
@@ -1213,7 +1293,7 @@ func _draw_tile(t: Dictionary, alpha: float) -> void:
 				_draw_open_hint(t, "E", Rect2(x + GD.TILE_SIZE - GD.WALL_THICK, y + half - hd, GD.WALL_THICK, GD.DOOR_WIDTH), alpha)
 			else: draw_rect(Rect2(x + GD.TILE_SIZE - GD.WALL_THICK, y, GD.WALL_THICK, GD.TILE_SIZE), wcol)
 
-	draw_string(ThemeDB.fallback_font, Vector2(x + 28, y + 42), t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.9, 0.95, 1.0, 0.45 * alpha))
+	draw_string(ThemeDB.fallback_font, Vector2(x + 28, y + 42), t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.98, 0.92, 0.80, 0.55 * alpha))
 
 func _draw_open_hint(t: Dictionary, dir: String, r: Rect2, alpha: float) -> void:
 	var nx: int = t.gx + GD.DIRS[dir].dx
